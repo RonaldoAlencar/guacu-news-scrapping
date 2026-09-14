@@ -17,6 +17,10 @@ function isDuplicateJob(error: unknown): boolean {
   return message.toLowerCase().includes("already exists");
 }
 
+export function shouldReplaceExistingJob(state: string): boolean {
+  return state === "completed" || state === "failed";
+}
+
 export default class BullMQ implements Queue {
   private queue: QueueBullMQ | undefined;
 
@@ -38,9 +42,19 @@ export default class BullMQ implements Queue {
       throw new Error("BullMQ queue is not connected");
     }
     this.logger.logInfo(`Publishing message to queue: ${NEWS_QUEUE_NAME} with title: ${news.title}`);
+    const jobId = newsJobId(news.link);
+    const existing = await this.queue.getJob(jobId);
+    if (existing) {
+      const state = await existing.getState();
+      if (!shouldReplaceExistingJob(state)) {
+        this.logger.logInfo(`Job already queued for ${news.link}`);
+        return;
+      }
+      await existing.remove();
+    }
     try {
       await this.queue.add("send", news.toItem(), {
-        jobId: newsJobId(news.link),
+        jobId,
         removeOnComplete: { age: 86400 * 10 },
         removeOnFail: { age: 86400 * 10 },
         attempts: 3,

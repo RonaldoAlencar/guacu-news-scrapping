@@ -19,7 +19,9 @@ export default class SendWhatsappMessage implements SendMessage {
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       try {
-        this.logger.logInfo(`Sending message to whatsapp (attempt ${attempt})`);
+        this.logger.logInfo(
+          `Sending message to whatsapp instance=${this.config.instanceName} number=${this.config.groupId} (attempt ${attempt})`,
+        );
         await this.httpRequests.post(
           url,
           {

@@ -2,6 +2,7 @@
 /dist
 .env
 .env.homelab
+docker-compose.override.yml
 /coverage
 /test-results
 /playwright-report
