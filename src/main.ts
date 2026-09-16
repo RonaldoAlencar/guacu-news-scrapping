@@ -126,8 +126,9 @@ async function bootstrap(): Promise<void> {
     logger.logInfo("Waiting for Evolution before boot scrape");
     const evolutionReady = await waitForEvolution(config.whatsapp);
     if (evolutionReady) {
-      const webhookOk = await registerEvolutionWebhook(config.whatsapp, logger);
-      whatsappSender.setRequireAck(webhookOk);
+      await registerEvolutionWebhook(config.whatsapp, logger);
+      // This Evolution instance emits SEND_MESSAGE as PENDING and never SERVER_ACK.
+      whatsappSender.setRequireAck(false);
     } else {
       logger.logWarning("Evolution instance is not open");
     }
