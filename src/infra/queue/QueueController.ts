@@ -1,4 +1,4 @@
-import { Job, Worker } from "bullmq";
+import { Job, UnrecoverableError, Worker } from "bullmq";
 import SendMessage from "../../domain/adapters/SendMessage";
 import LoggerAdapter from "../../domain/adapters/LoggerAdapter";
 import NewsRepository from "../../domain/repository/NewsRepository";
@@ -7,6 +7,7 @@ import { AppConfig } from "../config/env";
 import { NEWS_QUEUE_NAME } from "./BullMQ";
 import { redisConnection } from "./redis";
 import { formatWhatsappMessage } from "../messaging/formatWhatsappMessage";
+import { WhatsappAckError } from "../messaging/whatsappAck";
 
 export default class QueueController {
   private worker: Worker | undefined;
@@ -27,7 +28,14 @@ export default class QueueController {
       NEWS_QUEUE_NAME,
       async (job: Job<NewsItem>) => {
         const message = formatWhatsappMessage(job.data);
-        await this.sendMessage.send(message);
+        try {
+          await this.sendMessage.send(message);
+        } catch (error) {
+          if (error instanceof WhatsappAckError) {
+            throw new UnrecoverableError(error.message);
+          }
+          throw error;
+        }
         if (this.newsRepository && job.data.link) {
           await this.newsRepository.markPublished(job.data.link);
         }
@@ -35,7 +43,7 @@ export default class QueueController {
       {
         connection: redisConnection(this.config.redis),
         concurrency: 1,
-        lockDuration: 120000,
+        lockDuration: 180000,
         limiter: { max: 1, duration: Math.max(this.config.sendDelayMs, 1000) },
       },
     );

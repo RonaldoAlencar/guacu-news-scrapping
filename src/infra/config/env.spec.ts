@@ -30,6 +30,7 @@ describe("loadConfig", () => {
     const config = loadConfig(valid);
     expect(config.whatsapp.groupId).toBe("120363427966503551@g.us");
     expect(config.whatsapp.apiUrl).toBe("http://192.168.15.200:8080");
+    expect(config.whatsapp.webhookUrl).toBe("");
   });
 });
 

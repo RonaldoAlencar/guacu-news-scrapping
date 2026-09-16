@@ -14,6 +14,7 @@ services:
       REDIS_DB: "2"
       HEALTH_PORT: "3000"
       WHATSAPP_API_URL: http://host.docker.internal:8080
+      WHATSAPP_WEBHOOK_URL: http://172.17.0.1:3015/webhook/evolution
     extra_hosts:
       - host.docker.internal:host-gateway
     ports:

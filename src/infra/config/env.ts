@@ -32,6 +32,7 @@ export type AppConfig = {
     instanceName: string;
     apiKey: string;
     apiUrl: string;
+    webhookUrl: string;
   };
   healthPort: number;
   sendDelayMs: number;
@@ -72,6 +73,7 @@ export function loadConfig(source: EnvSource = process.env): AppConfig {
       instanceName: read(source, "WHATSAPP_INSTANCE_NAME"),
       apiKey: read(source, "WHATSAPP_API_KEY"),
       apiUrl: read(source, "WHATSAPP_API_URL").replace(/\/$/, ""),
+      webhookUrl: read(source, "WHATSAPP_WEBHOOK_URL").replace(/\/$/, ""),
     },
     healthPort: Number(source.HEALTH_PORT || 3000),
     sendDelayMs: Number(source.SEND_DELAY_MS || 4000),

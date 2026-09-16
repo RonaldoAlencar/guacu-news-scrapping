@@ -32,9 +32,38 @@ export function startHealthServer(
   port: number,
   logger: LoggerAdapter,
   checks: HealthCheck[] = [],
+  onEvolutionWebhook?: (body: unknown) => void,
 ): http.Server {
   const server = http.createServer((request, response) => {
-    if (request.url !== "/health") {
+    const path = (request.url ?? "").split("?")[0];
+
+    if (request.method === "POST" && path === "/webhook/evolution") {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk) => {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      });
+      request.on("end", () => {
+        let body: unknown = {};
+        const raw = Buffer.concat(chunks).toString("utf8");
+        if (raw) {
+          try {
+            body = JSON.parse(raw);
+          } catch {
+            body = {};
+          }
+        }
+        onEvolutionWebhook?.(body);
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ ok: true }));
+      });
+      request.on("error", () => {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ ok: false }));
+      });
+      return;
+    }
+
+    if (request.method !== "GET" || path !== "/health") {
       response.writeHead(404);
       response.end();
       return;

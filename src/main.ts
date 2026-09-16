@@ -6,14 +6,17 @@ import Queue from "./domain/adapters/Queue";
 import NewsRepository from "./domain/repository/NewsRepository";
 import { loadConfig } from "./infra/config/env";
 import { HealthCheck, startHealthServer } from "./infra/health/healthServer";
-import { pingEvolution } from "./infra/health/pingEvolution";
+import { pingEvolution, waitForEvolution } from "./infra/health/pingEvolution";
 import { pingRedis } from "./infra/health/pingRedis";
 import AxiosAdapter from "./infra/http/AxiosAdapter";
 import PlaywrightAdapter from "./infra/http/PlaywrightAdapter";
 import ScrapingHttp from "./infra/http/ScrapingHttp";
 import ScrapeLock from "./infra/lock/ScrapeLock";
 import Logger from "./infra/logger/Logger";
+import AckHub from "./infra/messaging/AckHub";
+import { registerEvolutionWebhook } from "./infra/messaging/registerEvolutionWebhook";
 import SendWhatsappMessage from "./infra/messaging/SendWhatsappMessage";
+import { updatesFromEvolutionWebhook } from "./infra/messaging/whatsappAck";
 import BullMQ from "./infra/queue/BullMQ";
 import LoggingQueue from "./infra/queue/LoggingQueue";
 import QueueController from "./infra/queue/QueueController";
@@ -33,11 +36,10 @@ const database = new DatabaseConnection(config.mysql, logger);
 const scrapeLock = new ScrapeLock(database, logger, config.dryRun);
 const bullQueue = new BullMQ(config.redis, logger);
 const queue: Queue = config.dryRun ? new LoggingQueue(logger) : bullQueue;
-const queueController = new QueueController(
-  config,
-  new SendWhatsappMessage(axiosAdapter, logger, config.whatsapp),
-  logger,
-);
+const ackHub = new AckHub();
+const whatsappSender = new SendWhatsappMessage(axiosAdapter, logger, config.whatsapp, 3, 20000, 1000, ackHub);
+whatsappSender.setRequireAck(false);
+const queueController = new QueueController(config, whatsappSender, logger);
 
 let healthServer: http.Server | undefined;
 let newsRepository: NewsRepository | undefined;
@@ -104,14 +106,26 @@ async function shutdown(signal: string): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
-  healthServer = startHealthServer(config.healthPort, logger, healthChecks());
+  healthServer = startHealthServer(config.healthPort, logger, healthChecks(), (body) => {
+    for (const update of updatesFromEvolutionWebhook(body)) {
+      ackHub.notify(update.id, update.status);
+    }
+  });
   await queue.connect();
 
-  if (!config.dryRun) {
-    queueController.setNewsRepository(await getRepository());
-    queueController.start();
-  } else {
+  if (config.dryRun) {
     logger.logInfo("DRY_RUN enabled: skipping MySQL, Redis worker and WhatsApp");
+  } else {
+    queueController.setNewsRepository(await getRepository());
+    logger.logInfo("Waiting for Evolution before boot scrape");
+    const evolutionReady = await waitForEvolution(config.whatsapp);
+    if (evolutionReady) {
+      const webhookOk = await registerEvolutionWebhook(config.whatsapp, logger);
+      whatsappSender.setRequireAck(webhookOk);
+    } else {
+      logger.logWarning("Evolution instance is not open");
+    }
+    queueController.start();
   }
 
   if (!config.runOnce) {
@@ -126,7 +140,13 @@ async function bootstrap(): Promise<void> {
   }
 
   logger.logInfo("Application started");
-  await scrape();
+  if (config.dryRun) {
+    await scrape();
+  } else if (await pingEvolution(config.whatsapp).catch(() => false)) {
+    await scrape();
+  } else {
+    logger.logWarning("Skipping boot scrape: Evolution instance is not open");
+  }
 
   if (config.runOnce) {
     if (!config.dryRun) {
