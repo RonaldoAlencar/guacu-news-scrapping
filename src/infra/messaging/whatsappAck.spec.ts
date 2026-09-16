@@ -47,5 +47,11 @@ describe("whatsappAck", () => {
         data: { key: { id: "3EB0ABC" }, status: "SERVER_ACK" },
       }),
     ).toEqual([{ id: "3EB0ABC", status: "SERVER_ACK" }]);
+    expect(
+      updatesFromEvolutionWebhook({
+        event: "messages.update",
+        data: [{ key: { id: "3EB0NUM" }, update: { status: 2 } }],
+      }),
+    ).toEqual([{ id: "3EB0NUM", status: 2 }]);
   });
 });

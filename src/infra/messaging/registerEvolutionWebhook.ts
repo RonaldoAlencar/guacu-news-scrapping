@@ -15,19 +15,20 @@ export async function registerEvolutionWebhook(
   const headers = { apikey: config.apiKey, Apikey: config.apiKey };
   const payloads = [
     {
+      enabled: true,
+      url: config.webhookUrl,
+      webhookByEvents: false,
+      webhookBase64: false,
+      events: ["MESSAGES_UPDATE", "SEND_MESSAGE"],
+    },
+    {
       webhook: {
         enabled: true,
         url: config.webhookUrl,
         byEvents: false,
         base64: false,
-        events: ["MESSAGES_UPDATE"],
+        events: ["MESSAGES_UPDATE", "SEND_MESSAGE"],
       },
-    },
-    {
-      enabled: true,
-      url: config.webhookUrl,
-      webhook_by_events: false,
-      events: ["MESSAGES_UPDATE"],
     },
   ];
 

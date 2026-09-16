@@ -107,7 +107,13 @@ async function shutdown(signal: string): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   healthServer = startHealthServer(config.healthPort, logger, healthChecks(), (body) => {
-    for (const update of updatesFromEvolutionWebhook(body)) {
+    const updates = updatesFromEvolutionWebhook(body);
+    if (updates.length === 0) {
+      const event = body && typeof body === "object" && "event" in body ? String(body.event) : "unknown";
+      logger.logInfo(`Evolution webhook without ACK fields event=${event}`);
+    }
+    for (const update of updates) {
+      logger.logInfo(`Evolution webhook id=${update.id} status=${String(update.status)}`);
       ackHub.notify(update.id, update.status);
     }
   });

@@ -37,7 +37,7 @@ export function startHealthServer(
   const server = http.createServer((request, response) => {
     const path = (request.url ?? "").split("?")[0];
 
-    if (request.method === "POST" && path === "/webhook/evolution") {
+    if (request.method === "POST" && path.startsWith("/webhook/evolution")) {
       const chunks: Buffer[] = [];
       request.on("data", (chunk) => {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
