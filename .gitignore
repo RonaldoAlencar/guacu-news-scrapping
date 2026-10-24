@@ -8,3 +8,6 @@ docker-compose.override.yml
 /playwright-report
 tmp-*.html
 .env.bak-*
+
+# .vscode é configuração local de editor
+.vscode/
