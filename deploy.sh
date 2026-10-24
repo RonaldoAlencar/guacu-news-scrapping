@@ -4,8 +4,11 @@ set -e
 HOST="${DEPLOY_HOST:-homelab}"
 REMOTE="${DEPLOY_PATH:-/mnt/hd_externo/apps/guacu-news-scrapping}"
 
-if [ ! -f .env ]; then
-  echo "Crie o arquivo .env (cp .example.env .env) antes do deploy."
+# O .env vive no servidor: cada máquina tem os seus (local usa IP do homelab,
+# produção usa a rede dbnet e a Evolution Go). O deploy NUNCA envia o .env local.
+if ! ssh "${HOST}" "test -f '${REMOTE}/.env'"; then
+  echo "Não existe ${REMOTE}/.env no servidor ${HOST}."
+  echo "Crie o .env de produção lá antes do deploy (veja o README)."
   exit 1
 fi
 
@@ -15,8 +18,10 @@ rsync -az \
   --exclude dist \
   --exclude coverage \
   --exclude .git \
+  --exclude .env \
+  --exclude '.env.bak-*' \
   --exclude .env.homelab \
-  --exclude tmp-*.html \
+  --exclude 'tmp-*' \
   ./ "${HOST}:${REMOTE}/"
 
 echo "Subindo container no homelab"

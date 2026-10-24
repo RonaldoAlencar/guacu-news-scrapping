@@ -31,19 +31,46 @@ export default class SendWhatsappMessage implements SendMessage {
   }
 
   async send(message: string): Promise<void> {
-    const url = `${this.config.apiUrl}/message/sendText/${this.config.instanceName}`;
+    await this.request(`${this.config.apiUrl}/send/text`, { text: message }, "text");
+  }
+
+  /**
+   * Sends the message as an image caption. If the media send fails to be
+   * accepted, falls back to a plain text message so the news is never lost.
+   */
+  async sendMedia(message: string, imageUrl: string): Promise<void> {
+    try {
+      await this.request(
+        `${this.config.apiUrl}/send/media`,
+        { url: imageUrl, type: "image", caption: message, fileName: "noticia.jpg" },
+        "media",
+      );
+    } catch (error: unknown) {
+      if (error instanceof WhatsappAckError) {
+        throw error;
+      }
+      this.logger.logWarning(
+        `WhatsApp media send failed (${imageUrl}); falling back to text: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      await this.send(message);
+    }
+  }
+
+  private async request(url: string, body: Record<string, unknown>, kind: string): Promise<void> {
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= this.maxAttempts; attempt += 1) {
       try {
         this.logger.logInfo(
-          `Sending message to whatsapp instance=${this.config.instanceName} number=${this.config.groupId} (attempt ${attempt})`,
+          `Sending ${kind} message to whatsapp instance=${this.config.instanceName} number=${this.config.groupId} (attempt ${attempt})`,
         );
         const payload = await this.httpRequests.post(
           url,
           {
             number: this.config.groupId,
-            text: message,
+            ...body,
           },
           { headers: this.headers() },
         );
@@ -59,7 +86,7 @@ export default class SendWhatsappMessage implements SendMessage {
           : error instanceof Error
             ? error.message
             : String(error);
-        this.logger.logError(`WhatsApp send failed: ${details}`);
+        this.logger.logError(`WhatsApp ${kind} send failed: ${details}`);
         if (attempt < this.maxAttempts) {
           await sleep(1000 * attempt);
         }

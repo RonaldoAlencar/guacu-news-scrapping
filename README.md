@@ -1,6 +1,6 @@
 # Guaçu News Scraping
 
-Coleta notícias de Mogi Guaçu, Mogi Mirim e da Baixa Mogiana e envia título + link para um grupo de WhatsApp pela [Evolution API](https://github.com/EvolutionAPI/evolution-api).
+Coleta notícias de Mogi Guaçu, Mogi Mirim e da Baixa Mogiana e envia a manchete em negrito, com a foto de capa e o link para um grupo de WhatsApp pelo [Evolution Go](https://github.com/evolution-foundation/evolution-go).
 
 Fluxo: cron 8h e 18h (America/Sao_Paulo) → scrapers → MySQL (dedupe por link) → Redis/BullMQ → WhatsApp.
 
@@ -21,25 +21,44 @@ O app **não** sobe MySQL, Redis nem Evolution. Usa os serviços que já existem
 
 | Serviço | Como o container acessa |
 |---------|-------------------------|
-| MySQL 8 (`database-mysql8`, porta 3306) | `host.docker.internal` |
+| MySQL 8 (`database-mysql8`, porta 3306) | rede externa `dbnet`, host `mysql` |
 | Redis (`redis`, porta 6379, sem senha) | `host.docker.internal`, `REDIS_DB=2` |
-| Evolution API (porta 8080) | `http://host.docker.internal:8080` |
+| Evolution Go (porta 4000) | `http://192.168.15.200:4000` |
 
-O schema (`database news`, tabela `news`) é criado/atualizado no boot. Health check na porta **3015** (a 3000 do homelab já está ocupada).
+O MySQL roda em outro Compose e só aceita conexões de dentro da rede `dbnet`
+(o `127.0.0.1:3306` do host não é acessível pelo bridge padrão). Por isso o
+Compose declara `dbnet` como rede externa e o app entra nela.
+
+O schema (`database news`, tabela `news`) é criado/atualizado no boot. A coluna
+`image_url` é adicionada automaticamente em tabelas antigas. Health check na
+porta **3015** (a 3000 do homelab já está ocupada).
+
+## Funcionamento do envio
+
+1. Os scrapers coletam a notícia e a imagem da capa (tag `<img>` da listagem, `media:content`/`enclosure` no RSS).
+2. Se a listagem não trouxer imagem, `EnrichNewsImage` abre a página da matéria e lê o `og:image` (limite de 8 páginas por fonte).
+3. O worker envia a notícia como **imagem com legenda** via `/send/media` (`url` + `type: "image"`, formato do Evolution Go). Se o envio de mídia falhar, cai automaticamente para texto, para a notícia nunca se perder.
+4. O título vai em negrito (o WhatsApp não permite alterar o tamanho da fonte).
 
 ## Deploy
 
 No homelab o padrão é o mesmo da landing da Bianca: um `docker compose up -d --build`.
 
 ```bash
-cp .example.env .env
-# preencha WhatsApp, MySQL e Redis com as credenciais do homelab
-
 chmod +x deploy.sh
 ./deploy.sh
 ```
 
 O script envia o projeto para `/mnt/hd_externo/apps/guacu-news-scrapping/` e sobe o container `guacu-news-scrapping`.
+
+**O `.env` não vai no deploy.** Cada máquina tem o seu, e o do servidor já existe:
+
+| Onde | `MYSQL_HOST` | `WHATSAPP_API_URL` | Observação |
+|------|--------------|--------------------|------------|
+| servidor | `mysql` | `http://192.168.15.200:4000` | fala com o MySQL pela rede `dbnet` |
+| WSL/local | `192.168.15.200` | `http://192.168.15.200:4000` | precisa da API key da instância `bot` |
+
+O `deploy.sh` aborta se não achar `${REMOTE}/.env` no servidor, em vez de enviar o seu.
 
 Health: `http://192.168.15.200:3015/health`
 
@@ -69,8 +88,8 @@ Veja [`.example.env`](.example.env). As que o app usa de fato:
 | Variável | Função |
 |----------|--------|
 | `WHATSAPP_API_URL` | Base da Evolution, sem barra no final |
-| `WHATSAPP_INSTANCE_NAME` | Instância no path `/message/sendText/{instance}` |
-| `WHATSAPP_API_KEY` | Header `Apikey` |
+| `WHATSAPP_INSTANCE_NAME` | Nome da instância, usado só nos logs |
+| `WHATSAPP_API_KEY` | Token da instância no Evolution Go (header `apikey`) |
 | `WHATSAPP_GROUP_ID` | Número ou JID do grupo |
 | `MYSQL_*` | Banco de deduplicação no MySQL do homelab |
 | `REDIS_*` | Fila BullMQ no Redis do homelab |
@@ -78,7 +97,8 @@ Veja [`.example.env`](.example.env). As que o app usa de fato:
 | `SEND_DELAY_MS` | Intervalo entre envios no WhatsApp |
 | `DRY_RUN` / `RUN_ONCE` | Listar sem persistir/enviar |
 
-No Compose, `MYSQL_HOST`, `REDIS_HOST` e `WHATSAPP_API_URL` são sobrescritos para `host.docker.internal`.
+No Compose, `MYSQL_HOST` vai para `mysql` (rede `dbnet`), `REDIS_HOST` para
+`host.docker.internal` e `WHATSAPP_API_URL` para `http://192.168.15.200:4000`.
 
 ## Testes
 

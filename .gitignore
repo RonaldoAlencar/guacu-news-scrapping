@@ -7,3 +7,4 @@ docker-compose.override.yml
 /test-results
 /playwright-report
 tmp-*.html
+.env.bak-*

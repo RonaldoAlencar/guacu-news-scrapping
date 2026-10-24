@@ -29,7 +29,11 @@ export default class QueueController {
       async (job: Job<NewsItem>) => {
         const message = formatWhatsappMessage(job.data);
         try {
-          await this.sendMessage.send(message);
+          if (job.data.imageUrl && this.sendMessage.sendMedia) {
+            await this.sendMessage.sendMedia(message, job.data.imageUrl);
+          } else {
+            await this.sendMessage.send(message);
+          }
         } catch (error) {
           if (error instanceof WhatsappAckError) {
             throw new UnrecoverableError(error.message);

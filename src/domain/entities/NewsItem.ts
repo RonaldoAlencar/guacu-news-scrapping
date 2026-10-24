@@ -4,4 +4,5 @@ export type NewsItem = {
   postedAt: string;
   source: string;
   city: string;
+  imageUrl?: string;
 };

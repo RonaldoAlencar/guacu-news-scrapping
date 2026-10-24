@@ -8,15 +8,23 @@ services:
     environment:
       NODE_ENV: production
       TZ: America/Sao_Paulo
-      # MySQL e Redis do homelab usam network_mode: host.
-      MYSQL_HOST: host.docker.internal
+      # MySQL roda em outro compose (container database-mysql8, rede dbnet),
+      # então o app entra na mesma rede externa e fala com ele por "mysql".
+      MYSQL_HOST: mysql
       REDIS_HOST: host.docker.internal
       REDIS_DB: "2"
       HEALTH_PORT: "3000"
-      WHATSAPP_API_URL: http://host.docker.internal:8080
-      WHATSAPP_WEBHOOK_URL: http://172.17.0.1:3015/webhook/evolution
+      # Evolution Go: a porta 4000 só escuta na LAN e no loopback do homelab.
+      WHATSAPP_API_URL: http://192.168.15.200:4000
     extra_hosts:
       - host.docker.internal:host-gateway
+    networks:
+      - default
+      - dbnet
     ports:
       - "3015:3000"
     shm_size: "1gb"
+
+networks:
+  dbnet:
+    external: true

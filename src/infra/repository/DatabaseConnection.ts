@@ -52,6 +52,7 @@ export default class DatabaseConnection {
         posted_at VARCHAR(255) NOT NULL,
         source VARCHAR(128) NOT NULL DEFAULT '',
         city VARCHAR(128) NOT NULL DEFAULT '',
+        image_url VARCHAR(1024) NOT NULL DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         published TINYINT(1) NOT NULL DEFAULT 0,
         UNIQUE KEY uq_news_link (link)
@@ -61,6 +62,7 @@ export default class DatabaseConnection {
     await this.addColumnIfMissing(pool, "source", "VARCHAR(128) NOT NULL DEFAULT ''");
     await this.addColumnIfMissing(pool, "city", "VARCHAR(128) NOT NULL DEFAULT ''");
     await this.addColumnIfMissing(pool, "published", "TINYINT(1) NOT NULL DEFAULT 1");
+    await this.addColumnIfMissing(pool, "image_url", "VARCHAR(1024) NOT NULL DEFAULT ''");
     await this.ensureUniqueLink(pool);
     await this.normalizePostedAt(pool);
   }

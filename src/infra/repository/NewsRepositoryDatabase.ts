@@ -17,8 +17,8 @@ export default class NewsRepositoryDatabase implements NewsRepository {
   async save(news: News): Promise<void> {
     try {
       await this.pool.query(
-        "INSERT INTO news (title, link, posted_at, source, city, published) VALUES (?, ?, ?, ?, ?, 0)",
-        [news.title, news.link, news.postedAt, news.source, news.city],
+        "INSERT INTO news (title, link, posted_at, source, city, image_url, published) VALUES (?, ?, ?, ?, ?, ?, 0)",
+        [news.title, news.link, news.postedAt, news.source, news.city, news.imageUrl ?? ""],
       );
     } catch (error) {
       if (isDuplicateKey(error)) {
@@ -46,6 +46,7 @@ export default class NewsRepositoryDatabase implements NewsRepository {
       row.source ?? "",
       row.city ?? "",
       Number(row.published) === 1,
+      row.image_url ?? "",
     );
   }
 

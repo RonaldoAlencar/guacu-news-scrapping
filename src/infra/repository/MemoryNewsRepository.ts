@@ -27,6 +27,7 @@ export default class MemoryNewsRepository implements NewsRepository {
         current.source,
         current.city,
         true,
+        current.imageUrl,
       ),
     );
   }

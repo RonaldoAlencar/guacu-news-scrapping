@@ -3,6 +3,7 @@ import NewsScrapperAdapter from "../../domain/adapters/NewsScrapperAdapter";
 import { NewsItem } from "../../domain/entities/NewsItem";
 import ScrapingHttp from "../http/ScrapingHttp";
 import { formatPostedAt } from "../../utils/formatDate";
+import { extractOgImage } from "../../utils/ogImage";
 import { inferCity, matchesLocalCity, normalizeLink, readableHtmlText } from "../../utils/newsParse";
 
 export type CheerioSourceConfig = {
@@ -22,12 +23,14 @@ export type CheerioSourceConfig = {
 
 export default class CheerioNewsScraper implements NewsScrapperAdapter {
   readonly source: string;
+  readonly httpEngine: "axios" | "playwright";
 
   constructor(
     private readonly http: ScrapingHttp,
     private readonly config: CheerioSourceConfig,
   ) {
     this.source = config.source;
+    this.httpEngine = config.http;
   }
 
   async scrap(): Promise<NewsItem[]> {
@@ -78,10 +81,37 @@ export default class CheerioNewsScraper implements NewsScrapperAdapter {
         postedAt,
         source: this.config.source,
         city: inferCity(title, link, this.config.city, extra),
+        imageUrl: this.imageFromListing($el),
       });
     });
 
     return this.dedupe(items);
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private imageFromListing($el: any): string {
+    const img = $el.find("img").first();
+    const parentImg =
+      img.length
+        ? img
+        : $el.parent().children("img").first().length
+          ? $el.parent().children("img").first()
+          : $el.prev("img").first();
+    if (!parentImg.length) {
+      return "";
+    }
+    const raw =
+      parentImg.attr("src") ||
+      parentImg.attr("data-src") ||
+      parentImg.attr("data-lazy-src") ||
+      parentImg.attr("srcset")?.trim().split(/\s+/)[0] ||
+      "";
+    try {
+      const url = raw.startsWith("//") ? `https:${raw}` : raw;
+      return url ? new URL(url, this.config.baseUrl).toString() : "";
+    } catch {
+      return "";
+    }
   }
 
   // cheerio selection for a matched node

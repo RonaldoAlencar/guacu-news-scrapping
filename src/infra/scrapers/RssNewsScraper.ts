@@ -4,6 +4,7 @@ import { NewsItem } from "../../domain/entities/NewsItem";
 import ScrapingHttp from "../http/ScrapingHttp";
 import { formatPostedAt } from "../../utils/formatDate";
 import { inferCity, matchesLocalCity, normalizeLink } from "../../utils/newsParse";
+import { rssItemImage } from "../../utils/ogImage";
 
 export type RssSourceConfig = {
   source: string;
@@ -15,16 +16,18 @@ export type RssSourceConfig = {
 
 export default class RssNewsScraper implements NewsScrapperAdapter {
   readonly source: string;
+  readonly httpEngine: "axios" | "playwright";
 
   constructor(
     private readonly http: ScrapingHttp,
     private readonly config: RssSourceConfig,
   ) {
     this.source = config.source;
+    this.httpEngine = config.http ?? "axios";
   }
 
   async scrap(): Promise<NewsItem[]> {
-    const xml = await this.http.get(this.config.url, this.config.http ?? "axios");
+    const xml = await this.http.get(this.config.url, this.httpEngine);
     return this.parse(xml);
   }
 
@@ -55,6 +58,7 @@ export default class RssNewsScraper implements NewsScrapperAdapter {
         postedAt,
         source: this.config.source,
         city: inferCity(title, link, this.config.city, extra),
+        imageUrl: rssItemImage($item),
       });
     });
 

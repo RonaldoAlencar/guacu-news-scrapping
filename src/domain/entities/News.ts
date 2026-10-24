@@ -9,10 +9,20 @@ export default class News {
     readonly source: string,
     readonly city: string,
     readonly published = false,
+    readonly imageUrl = "",
   ) {}
 
   static fromItem(item: NewsItem, id = "", published = false): News {
-    return new News(id, item.title, item.link, item.postedAt, item.source, item.city, published);
+    return new News(
+      id,
+      item.title,
+      item.link,
+      item.postedAt,
+      item.source,
+      item.city,
+      published,
+      item.imageUrl ?? "",
+    );
   }
 
   toItem(): NewsItem {
@@ -22,6 +32,7 @@ export default class News {
       postedAt: this.postedAt,
       source: this.source,
       city: this.city,
+      imageUrl: this.imageUrl,
     };
   }
 }

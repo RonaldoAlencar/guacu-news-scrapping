@@ -80,4 +80,25 @@ describe("CheerioNewsScraper", () => {
     expect(items[0].city).toBe("Mogi Guaçu");
     expect(items[1].city).toBe("Mogi Mirim");
   });
+
+  it("captures the listing cover image when the card has one", () => {
+    const scraper = scraperFor("O Regional");
+    const html = `
+      <div id="main-content"><ul>
+        <li class="item">
+          <img src="/wp-content/uploads/capa-620x420.webp" />
+          <h4 class="title"><a href="https://oregional.net/noticia-1">Notícia com foto</a></h4>
+          <span class="post-date">23/10/2026</span>
+        </li>
+        <li class="item">
+          <h4 class="title"><a href="https://oregional.net/noticia-2">Notícia sem foto</a></h4>
+        </li>
+      </ul></div>
+      <section class="sidebar"><img src="/logo.png" /></section>`;
+
+    const items = scraper.parse(html);
+
+    expect(items[0].imageUrl).toBe("https://oregional.net/wp-content/uploads/capa-620x420.webp");
+    expect(items[1].imageUrl).toBe("");
+  });
 });
