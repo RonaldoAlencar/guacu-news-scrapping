@@ -2,16 +2,16 @@ import axios from "axios";
 import { AppConfig } from "../config/env";
 import { sleep } from "../../utils/formatDate";
 
-type ConnectionState = {
-  instance?: {
-    state?: string;
+type InstanceStatus = {
+  data?: {
+    Connected?: boolean;
+    LoggedIn?: boolean;
   };
-  state?: string;
 };
 
 export async function pingEvolution(config: AppConfig["whatsapp"], timeoutMs = 5000): Promise<boolean> {
-  const response = await axios.get<ConnectionState>(
-    `${config.apiUrl}/instance/connectionState/${config.instanceName}`,
+  const response = await axios.get<InstanceStatus>(
+    `${config.apiUrl}/instance/status`,
     {
       timeout: timeoutMs,
       headers: { apikey: config.apiKey },
@@ -21,8 +21,7 @@ export async function pingEvolution(config: AppConfig["whatsapp"], timeoutMs = 5
   if (response.status >= 400) {
     return false;
   }
-  const state = response.data.instance?.state ?? response.data.state ?? "";
-  return state.toLowerCase() === "open";
+  return response.data.data?.Connected === true && response.data.data?.LoggedIn === true;
 }
 
 export async function waitForEvolution(

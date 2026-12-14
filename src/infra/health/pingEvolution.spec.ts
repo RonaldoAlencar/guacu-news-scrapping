@@ -7,7 +7,7 @@ const whatsapp = {
   groupId: "1@g.us",
   instanceName: "bot",
   apiKey: "secret",
-  apiUrl: "http://192.168.15.200:8080",
+  apiUrl: "http://192.168.15.200:4000",
   webhookUrl: "",
 };
 
@@ -18,9 +18,17 @@ describe("pingEvolution", () => {
   it("is true when the instance is open", async () => {
     (axios.get as jest.Mock).mockResolvedValue({
       status: 200,
-      data: { instance: { state: "open" } },
+      data: { data: { Connected: true, LoggedIn: true } },
     });
     await expect(pingEvolution(whatsapp)).resolves.toBe(true);
+  });
+
+  it("is false when the socket is up but the session is logged out", async () => {
+    (axios.get as jest.Mock).mockResolvedValue({
+      status: 200,
+      data: { data: { Connected: true, LoggedIn: false } },
+    });
+    await expect(pingEvolution(whatsapp)).resolves.toBe(false);
   });
 
   it("is false when Evolution returns an error status", async () => {
@@ -36,7 +44,7 @@ describe("waitForEvolution", () => {
   it("returns true on the first open state", async () => {
     (axios.get as jest.Mock).mockResolvedValue({
       status: 200,
-      data: { instance: { state: "open" } },
+      data: { data: { Connected: true, LoggedIn: true } },
     });
     await expect(waitForEvolution(whatsapp, { timeoutMs: 200, intervalMs: 20 })).resolves.toBe(true);
     expect(axios.get).toHaveBeenCalledTimes(1);
@@ -47,7 +55,7 @@ describe("waitForEvolution", () => {
       .mockRejectedValueOnce(new Error("connect ECONNREFUSED"))
       .mockResolvedValue({
         status: 200,
-        data: { instance: { state: "open" } },
+        data: { data: { Connected: true, LoggedIn: true } },
       });
     await expect(waitForEvolution(whatsapp, { timeoutMs: 400, intervalMs: 20 })).resolves.toBe(true);
   });

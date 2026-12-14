@@ -31,6 +31,12 @@ describe("whatsappAck", () => {
     ).toEqual({ id: "3EB0ABC", remoteJid: "120363@g.us" });
   });
 
+  it("reads the key and the server ACK from Evolution Go payloads", () => {
+    const payload = { message: "success", data: { Info: { ID: "3EB0GO", Chat: "120363@g.us" } } };
+    expect(evolutionMessageKey(payload)).toEqual({ id: "3EB0GO", remoteJid: "120363@g.us" });
+    expect(statusFromEvolutionPayload(payload)).toBe("SERVER_ACK");
+  });
+
   it("reads status from nested Evolution records", () => {
     expect(statusFromEvolutionPayload({ status: "PENDING" })).toBe("PENDING");
     expect(

@@ -4,6 +4,7 @@ import cron from "node-cron";
 import App from "./application/App";
 import Queue from "./domain/adapters/Queue";
 import NewsRepository from "./domain/repository/NewsRepository";
+import EnrichNewsImage from "./domain/usecase/EnrichNewsImage";
 import { loadConfig } from "./infra/config/env";
 import { HealthCheck, startHealthServer } from "./infra/health/healthServer";
 import { pingEvolution, waitForEvolution } from "./infra/health/pingEvolution";
@@ -14,7 +15,6 @@ import ScrapingHttp from "./infra/http/ScrapingHttp";
 import ScrapeLock from "./infra/lock/ScrapeLock";
 import Logger from "./infra/logger/Logger";
 import AckHub from "./infra/messaging/AckHub";
-import { registerEvolutionWebhook } from "./infra/messaging/registerEvolutionWebhook";
 import SendWhatsappMessage from "./infra/messaging/SendWhatsappMessage";
 import { updatesFromEvolutionWebhook } from "./infra/messaging/whatsappAck";
 import BullMQ from "./infra/queue/BullMQ";
@@ -89,6 +89,7 @@ async function scrape(): Promise<void> {
       createScrapers(scrapingHttp),
       logger,
       true,
+      new EnrichNewsImage(scrapingHttp),
     );
     await app.execute();
     logger.logInfo("Application finished");
@@ -124,12 +125,7 @@ async function bootstrap(): Promise<void> {
   } else {
     queueController.setNewsRepository(await getRepository());
     logger.logInfo("Waiting for Evolution before boot scrape");
-    const evolutionReady = await waitForEvolution(config.whatsapp);
-    if (evolutionReady) {
-      await registerEvolutionWebhook(config.whatsapp, logger);
-      // This Evolution instance emits SEND_MESSAGE as PENDING and never SERVER_ACK.
-      whatsappSender.setRequireAck(false);
-    } else {
+    if (!(await waitForEvolution(config.whatsapp))) {
       logger.logWarning("Evolution instance is not open");
     }
     queueController.start();

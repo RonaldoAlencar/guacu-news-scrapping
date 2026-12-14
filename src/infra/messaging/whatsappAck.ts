@@ -32,9 +32,20 @@ export function isWhatsappRejected(status: unknown): boolean {
   return status === 0 || String(status).toUpperCase() === "ERROR";
 }
 
+// Evolution Go answers /send/text with data.Info (whatsmeow) instead of key/status.
+function evolutionGoInfo(payload: unknown): Record<string, unknown> | undefined {
+  return asRecord(asRecord(asRecord(payload)?.data)?.Info);
+}
+
 export function evolutionMessageKey(
   payload: unknown,
 ): { id: string; remoteJid?: string } | undefined {
+  const info = evolutionGoInfo(payload);
+  const infoId = String(info?.ID ?? "").trim();
+  if (infoId) {
+    const chat = String(info?.Chat ?? "").trim();
+    return chat ? { id: infoId, remoteJid: chat } : { id: infoId };
+  }
   const root = asRecord(payload);
   const nested = asRecord(root?.data);
   const key = asRecord(root?.key) ?? asRecord(nested?.key);
@@ -67,6 +78,10 @@ function collectStatusHolders(payload: unknown): unknown[] {
 }
 
 export function statusFromEvolutionPayload(payload: unknown): unknown {
+  // whatsmeow only returns the message info after the WhatsApp server acknowledged it.
+  if (String(evolutionGoInfo(payload)?.ID ?? "").trim()) {
+    return "SERVER_ACK";
+  }
   for (const holder of collectStatusHolders(payload)) {
     const record = asRecord(holder);
     if (record && record.status !== undefined) {
