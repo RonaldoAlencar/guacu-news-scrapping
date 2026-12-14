@@ -14,8 +14,9 @@ services:
       REDIS_HOST: host.docker.internal
       REDIS_DB: "2"
       HEALTH_PORT: "3000"
-      # Evolution Go: a porta 4000 só escuta na LAN e no loopback do homelab.
-      WHATSAPP_API_URL: http://192.168.15.200:4000
+      # Evolution Go: a porta 4000 só escuta no loopback do homelab; o app fala
+      # com ela pela rede dbnet, pelo nome do container.
+      WHATSAPP_API_URL: http://evolution-go:4000
     extra_hosts:
       - host.docker.internal:host-gateway
     networks:
