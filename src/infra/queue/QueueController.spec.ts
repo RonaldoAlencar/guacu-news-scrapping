@@ -3,6 +3,10 @@ import SendMessage from "../../domain/adapters/SendMessage";
 import LoggerAdapter from "../../domain/adapters/LoggerAdapter";
 import { NewsItem } from "../../domain/entities/NewsItem";
 import QueueController from "./QueueController";
+import { isSafeImageUrl } from "../../utils/safeImageUrl";
+
+jest.mock("../../utils/safeImageUrl", () => ({ isSafeImageUrl: jest.fn() }));
+const safeImage = isSafeImageUrl as jest.MockedFunction<typeof isSafeImageUrl>;
 
 jest.mock("bullmq", () => ({
   Worker: jest.fn().mockImplementation((_name, processor) => ({
@@ -34,6 +38,8 @@ describe("QueueController worker", () => {
     redis: { host: "127.0.0.1", port: 6379, db: 0 },
     sendDelayMs: 0,
   } as never;
+
+  beforeEach(() => safeImage.mockResolvedValue(true));
 
   function processorFor(sendMessage: SendMessage): Processor {
     const controller = new QueueController(config, sendMessage, logger);
@@ -70,5 +76,18 @@ describe("QueueController worker", () => {
     await processor({ data: { ...news, imageUrl: "https://site/foto.jpg" } } as Job<NewsItem>);
 
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends text when the image points to an internal host", async () => {
+    safeImage.mockResolvedValue(false);
+    const send = jest.fn().mockResolvedValue(undefined);
+    const sendMedia = jest.fn();
+    const processor = processorFor({ send, sendMedia });
+
+    await processor({ data: { ...news, imageUrl: "http://192.168.15.200:4000/x" } } as Job<NewsItem>);
+
+    expect(sendMedia).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(logger.logWarning).toHaveBeenCalledWith(expect.stringContaining("192.168.15.200"));
   });
 });

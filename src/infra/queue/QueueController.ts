@@ -8,6 +8,7 @@ import { NEWS_QUEUE_NAME } from "./BullMQ";
 import { redisConnection } from "./redis";
 import { formatWhatsappMessage } from "../messaging/formatWhatsappMessage";
 import { WhatsappAckError } from "../messaging/whatsappAck";
+import { isSafeImageUrl } from "../../utils/safeImageUrl";
 
 export default class QueueController {
   private worker: Worker | undefined;
@@ -23,14 +24,27 @@ export default class QueueController {
     this.newsRepository = repository;
   }
 
+  /** The Evolution API downloads the image from inside the homelab: never hand it an internal URL. */
+  private async safeImage(imageUrl?: string): Promise<string> {
+    if (!imageUrl) {
+      return "";
+    }
+    if (await isSafeImageUrl(imageUrl)) {
+      return imageUrl;
+    }
+    this.logger.logWarning(`Image URL rejected (not a public host), sending text: ${imageUrl}`);
+    return "";
+  }
+
   start(): Worker {
     this.worker = new Worker(
       NEWS_QUEUE_NAME,
       async (job: Job<NewsItem>) => {
         const message = formatWhatsappMessage(job.data);
         try {
-          if (job.data.imageUrl && this.sendMessage.sendMedia) {
-            await this.sendMessage.sendMedia(message, job.data.imageUrl);
+          const imageUrl = await this.safeImage(job.data.imageUrl);
+          if (imageUrl && this.sendMessage.sendMedia) {
+            await this.sendMessage.sendMedia(message, imageUrl);
           } else {
             await this.sendMessage.send(message);
           }

@@ -40,6 +40,12 @@ porta **3015** (a 3000 do homelab já está ocupada).
 3. O worker envia a notícia como **imagem com legenda** via `/send/media` (`url` + `type: "image"`, formato do Evolution Go). Se o envio de mídia falhar, cai automaticamente para texto, para a notícia nunca se perder.
 4. O título vai em negrito (o WhatsApp não permite alterar o tamanho da fonte).
 
+### Segurança
+
+- A URL da imagem vem de sites de terceiros e quem baixa é a Evolution, de dentro do homelab. Antes do envio, `isSafeImageUrl` só aceita host público em http(s): IP de rede local, loopback, Tailscale (100.64/10), nomes sem ponto (`mysql`, `evolution-go`) e `.local` fazem a notícia sair como texto.
+- A rota `POST /webhook/evolution` fica **desligada (404)** sem `WHATSAPP_WEBHOOK_TOKEN`. Com o token, a Evolution precisa chamar `.../webhook/evolution?token=<valor>` (ou mandar o header `X-Webhook-Token`), e o corpo tem limite de 1 MB. Hoje o app não usa o webhook: a confirmação de entrega é consultada na API.
+- O container roda como `pwuser` (o Chromium abre sites de terceiros com `--no-sandbox`).
+
 ## Deploy
 
 No homelab o padrão é o mesmo da landing da Bianca: um `docker compose up -d --build`.
